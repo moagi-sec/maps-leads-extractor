@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MapsLeads Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --emerald: #10b981;
+      --emerald-dark: #059669;
+      --emerald-light: #34d399;
+      --accent-glow: rgba(16, 185, 129, 0.2);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      width: 360px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      user-select: none;
+      padding: 16px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--emerald), var(--emerald-dark));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px var(--accent-glow);
+    }
+
+    .brand-icon img {
+      width: 18px;
+      height: 18px;
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--emerald-light);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .badge.pro {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+      border: none;
+      box-shadow: 0 2px 6px var(--accent-glow);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    /* Usage Card */
+    .usage-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+
+    .usage-title {
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .usage-count {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .usage-count span {
+      color: var(--emerald);
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: 6px;
+      background: #334155;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--emerald-dark), var(--emerald));
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .usage-subtext {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Pro Upgrade Box */
+    .pro-box {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(6, 78, 59, 0.2));
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pro-box.active-pro {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: rgba(16, 185, 129, 0.5);
+    }
+
+    .pro-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .pro-title {
+      font-weight: 700;
+      color: var(--emerald-light);
+      font-size: 13px;
+    }
+
+    .pro-price {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .pro-features {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .btn-upgrade {
+      width: 100%;
+      height: 32px;
+      background: var(--emerald);
+      color: #064e3b;
+      font-weight: 700;
+      font-size: 12px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-upgrade:hover {
+      background: var(--emerald-light);
+      box-shadow: 0 2px 10px var(--accent-glow);
+    }
+
+    /* Toggles / Settings */
+    .settings-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .setting-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .setting-info {
+      flex: 1;
+    }
+
+    .setting-name {
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    .setting-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    /* Switch toggle */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 38px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #334155;
+      transition: 0.2s;
+      border-radius: 20px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.2s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--emerald);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(18px);
+    }
+
+    /* Footer Buttons */
+    .footer-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .btn-secondary {
+      flex: 1;
+      height: 32px;
+      background: rgba(51, 65, 85, 0.4);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      text-decoration: none;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(71, 85, 105, 0.6);
+      border-color: #94a3b8;
+    }
+
+    /* Toast */
+    #popup-toast {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #334155;
+      color: #fff;
+      font-size: 11px;
+      padding: 5px 12px;
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      display: none;
+      z-index: 100;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="brand">
+      <div class="brand-icon">
+        <img src="icons/icon16.png" alt="MapsLeads">
+      </div>
+      <div>
+        <div class="brand-title">MapsLeads</div>
+      </div>
+    </div>
+    <span class="badge" id="plan-badge">FREE</span>
+  </div>
+
+  <!-- Usage & Quota Card -->
+  <div class="card">
+    <div class="usage-header">
+      <span class="usage-title">Leads Extracted Today</span>
+      <div class="usage-count" id="usage-text"><span id="usage-val">0</span> / <span id="limit-val">25</span></div>
+    </div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="usage-bar"></div>
+    </div>
+    <div class="usage-subtext">
+      <span id="quota-reset-text">Daily quota resets at midnight</span>
+      <span id="plan-name-text">Free Tier</span>
+    </div>
+  </div>
+
+  <!-- Pro Tier Banner -->
+  <div class="pro-box" id="pro-box">
+    <div class="pro-title-row">
+      <span class="pro-title" id="pro-title">Early Adopter Pro Plan</span>
+      <span class="pro-price" id="pro-price">$19 / month</span>
+    </div>
+    <p class="pro-features" id="pro-desc">
+      Unlock unlimited daily extractions, deep email finding across subpages, and fast social profiles.
+    </p>
+    <button class="btn-upgrade" id="btn-toggle-pro">
+      <span id="btn-pro-text">Activate Pro Plan</span>
+    </button>
+  </div>
+
+  <!-- Settings Toggles -->
+  <div class="card settings-group">
+    <div class="setting-item">
+      <div class="setting-info">
+        <div class="setting-name">Include Social Media</div>
+        <div class="setting-desc">Extract Instagram, LinkedIn, and Facebook</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="toggle-social" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="setting-item">
+      <div class="setting-info">
+        <div class="setting-name">Filter No-Website Leads</div>
+        <div class="setting-desc">Ignore listings lacking a website</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="toggle-filter-website">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="setting-item">
+      <div class="setting-info">
+        <div class="setting-name">Deep Subpage Search</div>
+        <div class="setting-desc">Scan /contact and /about subpages</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="toggle-deep-search" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- Footer Quick Actions -->
+  <div class="footer-actions">
+    <button class="btn-secondary" id="btn-open-maps">
+      Open Google Maps
+    </button>
+    <button class="btn-secondary" id="btn-reset-usage">
+      Reset Today
+    </button>
+  </div>
+
+  <div id="popup-toast"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
