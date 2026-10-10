@@ -8,7 +8,6 @@
   ],
   "host_permissions": [
     "*://*.google.com/maps/*",
-    "*://*.google.co.*/*",
     "<all_urls>"
   ],
   "background": {
@@ -18,7 +17,18 @@
     {
       "matches": [
         "*://*.google.com/maps/*",
-        "*://*.google.co.*/*"
+        "*://*.google.co.uk/maps/*",
+        "*://*.google.ca/maps/*",
+        "*://*.google.com.au/maps/*",
+        "*://*.google.de/maps/*",
+        "*://*.google.fr/maps/*",
+        "*://*.google.it/maps/*",
+        "*://*.google.es/maps/*",
+        "*://*.google.co.in/maps/*",
+        "*://*.google.co.jp/maps/*",
+        "*://*.google.co.za/maps/*",
+        "*://*.google.com.br/maps/*",
+        "*://*.google.nl/maps/*"
       ],
       "js": [
         "content.js"

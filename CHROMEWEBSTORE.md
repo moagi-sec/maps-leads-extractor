@@ -69,7 +69,6 @@ English
 |---|---|---|
 | `storage` | permissions | Saves user preferences (social link toggles, website filters) and tracks daily lead extraction quota. |
 | `*://*.google.com/maps/*` | host_permissions | Injects content script and extracts business card details from Google Maps search feeds. |
-| `*://*.google.co.*/*` | host_permissions | Allows lead extraction across country-specific Google Maps domains (e.g. google.co.uk). |
 | `<all_urls>` | host_permissions | Allows background service worker to fetch public business websites discovered on Maps to parse contact emails and social media profiles. |
 
 ## Privacy & Data Use

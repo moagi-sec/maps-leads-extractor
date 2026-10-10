@@ -73,5 +73,4 @@ Whether you are prospecting dentists, contractors, real estate brokers, digital 
 | :--- | :--- | :--- |
 | `storage` | permissions | Stores user preferences (toggles for deep search and social scraping) and tracks daily lead extraction quota. |
 | `*://*.google.com/maps/*` | host_permissions | Required to inject the floating dock and extract business listing data from Google Maps search results. |
-| `*://*.google.co.*/*` | host_permissions | Required for regional Google Maps domains worldwide (e.g. google.co.uk, google.co.jp). |
 | `<all_urls>` | host_permissions | Required by background service worker to fetch business websites identified on Google Maps and extract public contact emails & social links. |
