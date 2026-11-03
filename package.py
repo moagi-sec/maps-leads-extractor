@@ -30,10 +30,15 @@ EXCLUDED_PATTERNS = [
     "build_screenshots.py",
     "STORE_LISTING.md",
     "CHROMEWEBSTORE.md",
+    "PRIVACY.md",
     "README.md",
     "dist",
+    "docs",
     "screenshots",
-    ".gitignore"
+    ".gitignore",
+    "icon16.png",
+    "icon48.png",
+    "icon128.png"
 ]
 
 def validate_manifest(root_dir):

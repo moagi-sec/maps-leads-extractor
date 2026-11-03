@@ -213,6 +213,142 @@
       box-shadow: 0 2px 10px var(--accent-glow);
     }
 
+    .btn-upgrade:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .license-toggle-link {
+      background: none;
+      border: none;
+      color: var(--emerald-light);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      padding: 2px 0;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      opacity: 0.9;
+    }
+
+    .license-toggle-link:hover {
+      opacity: 1;
+    }
+
+    .license-form-wrap {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 2px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(16, 185, 129, 0.2);
+    }
+
+    .license-form-wrap.open {
+      display: flex;
+    }
+
+    .license-input-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .license-input {
+      flex: 1;
+      height: 30px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0 10px;
+      color: var(--text);
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      outline: none;
+    }
+
+    .license-input:focus {
+      border-color: var(--emerald);
+    }
+
+    .btn-activate {
+      height: 30px;
+      padding: 0 12px;
+      background: var(--emerald-dark);
+      color: #fff;
+      border: 1px solid var(--emerald);
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-activate:hover:not(:disabled) {
+      background: var(--emerald);
+      color: #064e3b;
+    }
+
+    .btn-activate:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .license-feedback {
+      font-size: 11px;
+      line-height: 1.3;
+      display: none;
+    }
+
+    .license-feedback.error {
+      display: block;
+      color: #f87171;
+    }
+
+    .license-feedback.success {
+      display: block;
+      color: var(--emerald-light);
+    }
+
+    .pro-active-meta {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 11px;
+    }
+
+    .pro-active-meta.visible {
+      display: flex;
+    }
+
+    .pro-key-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--emerald-light);
+      font-weight: 600;
+    }
+
+    .btn-deactivate {
+      background: transparent;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      color: #fca5a5;
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-deactivate:hover {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: #f87171;
+    }
+
     /* Toggles / Settings */
     .settings-group {
       display: flex;
@@ -367,7 +503,7 @@
     </div>
   </div>
 
-  <!-- Pro Tier Banner -->
+  <!-- Pro Tier & Licensing Card -->
   <div class="pro-box" id="pro-box">
     <div class="pro-title-row">
       <span class="pro-title" id="pro-title">Early Adopter Pro Plan</span>
@@ -376,9 +512,36 @@
     <p class="pro-features" id="pro-desc">
       Unlock unlimited daily extractions, deep email finding across subpages, and fast social profiles.
     </p>
-    <button class="btn-upgrade" id="btn-toggle-pro">
-      <span id="btn-pro-text">Activate Pro Plan</span>
-    </button>
+
+    <!-- Free Tier Actions -->
+    <div id="free-upgrade-actions" style="display: flex; flex-direction: column; gap: 6px;">
+      <button class="btn-upgrade" id="btn-checkout">
+        <span id="btn-pro-text">Get Pro License — $19/mo</span>
+      </button>
+      <button class="license-toggle-link" id="btn-toggle-key-input" type="button">
+        Already have a license key? Activate here
+      </button>
+      <div class="license-form-wrap" id="license-form-wrap">
+        <div class="license-input-row">
+          <input
+            type="text"
+            id="license-key-input"
+            class="license-input"
+            placeholder="Enter license key (e.g. PRO-...)"
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <button class="btn-activate" id="btn-activate-key" type="button">Activate</button>
+        </div>
+        <div class="license-feedback" id="license-feedback"></div>
+      </div>
+    </div>
+
+    <!-- Pro Tier Active License Info -->
+    <div class="pro-active-meta" id="pro-active-meta">
+      <span>Key: <strong class="pro-key-code" id="pro-key-masked">PRO-****-DEV</strong></span>
+      <button class="btn-deactivate" id="btn-deactivate-key" type="button">Deactivate</button>
+    </div>
   </div>
 
   <!-- Settings Toggles -->

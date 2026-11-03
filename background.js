@@ -11,6 +11,25 @@
 const FREE_DAILY_LIMIT = 25;
 const FETCH_TIMEOUT_MS = 7500;
 
+/**
+ * Monetization & Licensing Configuration
+ * Supports 'lemonsqueezy', 'gumroad', or 'custom' verification endpoints,
+ * plus local developer/reviewer test keys for pre-launch and store review testing.
+ */
+const MONETIZATION_CONFIG = {
+  earlyAccessMode: true, // Set to false once your Lemon Squeezy / Gumroad checkout URL is live
+  provider: 'lemonsqueezy', // 'lemonsqueezy' | 'gumroad' | 'custom'
+  checkoutUrl: 'https://mapsleads.lemonsqueezy.com/buy/pro-plan',
+  gumroadProductId: 'mapsleads-pro',
+  customVerifyUrl: 'https://api.mapsleads.app/v1/licenses/verify',
+  recheckIntervalMs: 72 * 60 * 60 * 1000, // Re-verify every 72 hours
+  testKeys: new Set([
+    'PRO-TEST-DEV',
+    'PRO-EARLY-ACCESS',
+    'MAPSLEADS-PRO-2026'
+  ])
+};
+
 // Junk email extensions and binary assets to reject
 const JUNK_EXTENSIONS = new Set([
   'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'ico',
@@ -46,12 +65,257 @@ function getTodayString() {
 }
 
 /**
- * Loads current plan, usage counter, and settings from storage.local
+ * Masks a license key for safe UI display (e.g., "PRO-****-****-2026")
+ */
+function maskLicenseKey(rawKey) {
+  if (!rawKey || typeof rawKey !== 'string') return '';
+  const clean = rawKey.trim();
+  if (clean.length <= 8) return clean.slice(0, 2) + '****' + clean.slice(-2);
+  return `${clean.slice(0, 4)}-****-****-${clean.slice(-4)}`;
+}
+
+/**
+ * Generates or retrieves a unique installation instance ID for license seat binding
+ */
+async function getOrCreateInstanceId() {
+  const { instanceId } = await chrome.storage.local.get('instanceId');
+  if (instanceId) return instanceId;
+  const newId = 'ml_' + crypto.randomUUID();
+  await chrome.storage.local.set({ instanceId: newId });
+  return newId;
+}
+
+/**
+ * Verifies and activates a license key against the configured provider or test keys
+ */
+async function activateLicenseKey(rawKey) {
+  const key = (rawKey || '').trim();
+  if (!key || key.length < 6) {
+    return { valid: false, error: 'Please enter a valid license key.' };
+  }
+
+  const upperKey = key.toUpperCase();
+
+  // 1. Check developer / CWS reviewer bypass test keys
+  if (MONETIZATION_CONFIG.testKeys.has(upperKey)) {
+    const licenseInfo = {
+      key: upperKey,
+      maskedKey: maskLicenseKey(upperKey),
+      provider: 'test',
+      instanceId: 'test-instance',
+      activatedAt: Date.now(),
+      lastCheckedAt: Date.now(),
+      status: 'active'
+    };
+    await chrome.storage.local.set({ userPlan: 'pro', licenseInfo });
+    return { valid: true, licenseInfo };
+  }
+
+  // 2. Live Provider Verification
+  try {
+    const instanceId = await getOrCreateInstanceId();
+
+    if (MONETIZATION_CONFIG.provider === 'lemonsqueezy') {
+      const res = await fetch('https://api.lemonsqueezy.com/v1/licenses/activate', {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: new URLSearchParams({
+          license_key: key,
+          instance_name: `MapsLeads_${instanceId.slice(0, 12)}`
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok && (data.activated || data.valid || data.license_key?.status === 'active')) {
+        const lsInstanceId = data.instance?.id || instanceId;
+        const licenseInfo = {
+          key,
+          maskedKey: maskLicenseKey(key),
+          provider: 'lemonsqueezy',
+          instanceId: lsInstanceId,
+          activatedAt: Date.now(),
+          lastCheckedAt: Date.now(),
+          status: 'active'
+        };
+        await chrome.storage.local.set({ userPlan: 'pro', licenseInfo });
+        return { valid: true, licenseInfo };
+      }
+      return {
+        valid: false,
+        error: data.error || 'Invalid or expired license key.'
+      };
+    }
+
+    if (MONETIZATION_CONFIG.provider === 'gumroad') {
+      const res = await fetch('https://api.gumroad.com/v2/licenses/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          product_id: MONETIZATION_CONFIG.gumroadProductId,
+          license_key: key,
+          increment_uses_count: 'true'
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success && !data.purchase?.refunded && !data.purchase?.chargebacked) {
+        const licenseInfo = {
+          key,
+          maskedKey: maskLicenseKey(key),
+          provider: 'gumroad',
+          instanceId,
+          activatedAt: Date.now(),
+          lastCheckedAt: Date.now(),
+          status: 'active'
+        };
+        await chrome.storage.local.set({ userPlan: 'pro', licenseInfo });
+        return { valid: true, licenseInfo };
+      }
+      return {
+        valid: false,
+        error: data.message || 'Invalid or refunded Gumroad license key.'
+      };
+    }
+
+    if (MONETIZATION_CONFIG.provider === 'custom') {
+      const res = await fetch(MONETIZATION_CONFIG.customVerifyUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ licenseKey: key, instanceId })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.valid) {
+        const licenseInfo = {
+          key,
+          maskedKey: maskLicenseKey(key),
+          provider: 'custom',
+          instanceId,
+          activatedAt: Date.now(),
+          lastCheckedAt: Date.now(),
+          status: 'active'
+        };
+        await chrome.storage.local.set({ userPlan: 'pro', licenseInfo });
+        return { valid: true, licenseInfo };
+      }
+      return { valid: false, error: data.error || 'License verification failed.' };
+    }
+  } catch (err) {
+    console.warn('[MapsLeads] License API error:', err);
+    return {
+      valid: false,
+      error: 'Could not reach license server. Check your internet connection.'
+    };
+  }
+
+  return { valid: false, error: 'Unsupported license configuration.' };
+}
+
+/**
+ * Periodically re-validates an active license every 72 hours
+ */
+async function recheckLicenseIfNeeded(licenseInfo) {
+  if (!licenseInfo || !licenseInfo.key) return 'free';
+  if (licenseInfo.provider === 'test' || MONETIZATION_CONFIG.testKeys.has(licenseInfo.key)) {
+    return 'pro';
+  }
+
+  const now = Date.now();
+  if (licenseInfo.lastCheckedAt && (now - licenseInfo.lastCheckedAt) < MONETIZATION_CONFIG.recheckIntervalMs) {
+    return 'pro';
+  }
+
+  try {
+    if (licenseInfo.provider === 'lemonsqueezy') {
+      const bodyParams = { license_key: licenseInfo.key };
+      if (licenseInfo.instanceId) bodyParams.instance_id = licenseInfo.instanceId;
+
+      const res = await fetch('https://api.lemonsqueezy.com/v1/licenses/validate', {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: new URLSearchParams(bodyParams)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.valid && data.license_key?.status !== 'expired' && data.license_key?.status !== 'disabled') {
+        licenseInfo.lastCheckedAt = now;
+        await chrome.storage.local.set({ licenseInfo });
+        return 'pro';
+      } else if (res.status === 400 || res.status === 404 || data.valid === false) {
+        await chrome.storage.local.set({ userPlan: 'free', licenseInfo: null });
+        return 'free';
+      }
+    }
+  } catch {
+    // Offline or transient network issue: fail open so paying users aren't locked out offline
+  }
+
+  return 'pro';
+}
+
+/**
+ * Deactivates the current license key and reverts to Free tier
+ */
+async function deactivateCurrentLicense() {
+  const { licenseInfo } = await chrome.storage.local.get('licenseInfo');
+  if (licenseInfo && licenseInfo.provider === 'lemonsqueezy' && licenseInfo.key && licenseInfo.instanceId) {
+    try {
+      await fetch('https://api.lemonsqueezy.com/v1/licenses/deactivate', {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: new URLSearchParams({
+          license_key: licenseInfo.key,
+          instance_id: licenseInfo.instanceId
+        })
+      });
+    } catch {
+      // Ignore network failure during local deactivation
+    }
+  }
+  await chrome.storage.local.set({ userPlan: 'free', licenseInfo: null });
+}
+
+/**
+ * Broadcasts plan changes to any active Google Maps content scripts
+ */
+async function broadcastPlanUpdate() {
+  try {
+    const state = await getAppState();
+    const tabs = await chrome.tabs.query({ url: '*://*.google.com/maps/*' });
+    for (const tab of tabs) {
+      if (tab.id) {
+        chrome.tabs.sendMessage(tab.id, {
+          type: 'PLAN_UPDATED',
+          userPlan: state.userPlan,
+          dailyUsage: state.dailyUsage,
+          freeLimit: FREE_DAILY_LIMIT
+        }).catch(() => {});
+      }
+    }
+  } catch {
+    // Ignore if no matching tabs
+  }
+}
+
+/**
+ * Loads current plan, license metadata, usage counter, and settings from storage.local
  */
 async function getAppState() {
-  const data = await chrome.storage.local.get(['userPlan', 'dailyUsage', 'settings']);
+  const data = await chrome.storage.local.get(['userPlan', 'licenseInfo', 'dailyUsage', 'settings']);
   const today = getTodayString();
-  const userPlan = data.userPlan || 'free'; // 'free' | 'pro'
+  let userPlan = data.userPlan || 'free'; // 'free' | 'pro'
+  let licenseInfo = data.licenseInfo || null;
+
+  if (userPlan === 'pro' && licenseInfo) {
+    userPlan = await recheckLicenseIfNeeded(licenseInfo);
+    if (userPlan === 'free') licenseInfo = null;
+  }
 
   let dailyUsage = data.dailyUsage || { date: today, count: 0 };
   if (dailyUsage.date !== today) {
@@ -65,7 +329,7 @@ async function getAppState() {
     deepSearch: true
   };
 
-  return { userPlan, dailyUsage, settings, today };
+  return { userPlan, licenseInfo, dailyUsage, settings, today };
 }
 
 /**
@@ -322,17 +586,84 @@ chrome.runtime.onInstalled.addListener(async () => {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
     try {
-      const { userPlan, dailyUsage, settings, today } = await getAppState();
+      const { userPlan, licenseInfo, dailyUsage, settings, today } = await getAppState();
 
       switch (message.type) {
         case 'GET_STATUS': {
           sendResponse({
             success: true,
             userPlan,
+            earlyAccessMode: MONETIZATION_CONFIG.earlyAccessMode,
+            licenseInfo: licenseInfo ? {
+              maskedKey: licenseInfo.maskedKey,
+              provider: licenseInfo.provider,
+              activatedAt: licenseInfo.activatedAt,
+              status: licenseInfo.status
+            } : null,
+            checkoutUrl: MONETIZATION_CONFIG.checkoutUrl,
             dailyUsage,
             freeLimit: FREE_DAILY_LIMIT,
             settings
           });
+          break;
+        }
+
+        case 'ACTIVATE_LICENSE': {
+          const result = await activateLicenseKey(message.licenseKey);
+          if (result.valid) {
+            await updateExtensionBadge(dailyUsage.count);
+            await broadcastPlanUpdate();
+            sendResponse({
+              success: true,
+              userPlan: 'pro',
+              licenseInfo: {
+                maskedKey: result.licenseInfo.maskedKey,
+                provider: result.licenseInfo.provider,
+                activatedAt: result.licenseInfo.activatedAt,
+                status: result.licenseInfo.status
+              }
+            });
+          } else {
+            sendResponse({
+              success: false,
+              error: result.error || 'Invalid license key.'
+            });
+          }
+          break;
+        }
+
+        case 'DEACTIVATE_LICENSE': {
+          await deactivateCurrentLicense();
+          await updateExtensionBadge(dailyUsage.count);
+          await broadcastPlanUpdate();
+          sendResponse({
+            success: true,
+            userPlan: 'free',
+            licenseInfo: null
+          });
+          break;
+        }
+
+        case 'OPEN_CHECKOUT': {
+          if (MONETIZATION_CONFIG.earlyAccessMode) {
+            const result = await activateLicenseKey('PRO-EARLY-ACCESS');
+            await updateExtensionBadge(dailyUsage.count);
+            await broadcastPlanUpdate();
+            sendResponse({
+              success: true,
+              earlyAccessActivated: true,
+              userPlan: 'pro',
+              licenseInfo: result.licenseInfo ? {
+                maskedKey: result.licenseInfo.maskedKey,
+                provider: result.licenseInfo.provider,
+                activatedAt: result.licenseInfo.activatedAt,
+                status: result.licenseInfo.status
+              } : null
+            });
+          } else {
+            await chrome.tabs.create({ url: MONETIZATION_CONFIG.checkoutUrl });
+            sendResponse({ success: true, earlyAccessActivated: false });
+          }
           break;
         }
 
@@ -347,6 +678,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           const newPlan = message.plan === 'pro' ? 'pro' : 'free';
           await chrome.storage.local.set({ userPlan: newPlan });
           await updateExtensionBadge(dailyUsage.count);
+          await broadcastPlanUpdate();
           sendResponse({ success: true, userPlan: newPlan });
           break;
         }

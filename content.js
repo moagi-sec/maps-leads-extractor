@@ -68,7 +68,7 @@
           <div class="mapsleads-brand">
             <span class="mapsleads-logo-icon">${ICONS.logo}</span>
             <span>MapsLeads</span>
-            <span class="mapsleads-badge" id="mapsleads-plan-badge">FREE</span>
+            <span class="mapsleads-badge" id="mapsleads-plan-badge" title="Click to upgrade or manage license">FREE</span>
           </div>
           <div class="mapsleads-header-actions">
             <button class="mapsleads-icon-btn" id="mapsleads-btn-minimize" title="Minimize Dock">
@@ -103,6 +103,36 @@
             </div>
             <div class="mapsleads-progress-bar-bg">
               <div class="mapsleads-progress-bar-fill" id="mapsleads-progress-fill"></div>
+            </div>
+          </div>
+
+          <!-- Upgrade / License Modal Banner (Shown on Free Quota Reached or Badge Click) -->
+          <div class="mapsleads-upgrade-modal" id="mapsleads-upgrade-modal">
+            <div class="mapsleads-upgrade-header">
+              <span class="mapsleads-upgrade-title" id="mapsleads-upgrade-title">Daily Free Quota Reached (25/25)</span>
+              <button class="mapsleads-upgrade-close" id="mapsleads-upgrade-close" title="Close">&times;</button>
+            </div>
+            <p class="mapsleads-upgrade-desc" id="mapsleads-upgrade-desc">
+              Unlock unlimited daily email &amp; social extractions with MapsLeads Pro.
+            </p>
+            <div class="mapsleads-upgrade-actions">
+              <button class="mapsleads-btn mapsleads-btn-primary" id="mapsleads-modal-checkout" type="button">
+                Activate Free Early-Access Pro
+              </button>
+              <div class="mapsleads-modal-key-row">
+                <input
+                  type="text"
+                  id="mapsleads-modal-key-input"
+                  class="mapsleads-modal-input"
+                  placeholder="Or paste license key (e.g. PRO-...)"
+                  autocomplete="off"
+                  spellcheck="false"
+                >
+                <button class="mapsleads-modal-activate-btn" id="mapsleads-modal-btn-activate" type="button">
+                  Activate
+                </button>
+              </div>
+              <div class="mapsleads-modal-feedback" id="mapsleads-modal-feedback"></div>
             </div>
           </div>
 
@@ -142,6 +172,27 @@
   }
 
   /**
+   * Shows or hides the inline Pro Upgrade modal inside the floating dock
+   */
+  function showUpgradeModal(titleText = 'Daily Free Quota Reached (25/25)') {
+    const modal = document.getElementById('mapsleads-upgrade-modal');
+    const title = document.getElementById('mapsleads-upgrade-title');
+    const feedback = document.getElementById('mapsleads-modal-feedback');
+    if (!modal) return;
+    if (title) title.textContent = titleText;
+    if (feedback) {
+      feedback.textContent = '';
+      feedback.className = 'mapsleads-modal-feedback';
+    }
+    modal.classList.add('visible');
+  }
+
+  function hideUpgradeModal() {
+    const modal = document.getElementById('mapsleads-upgrade-modal');
+    if (modal) modal.classList.remove('visible');
+  }
+
+  /**
    * Attaches event listeners to HUD elements
    */
   function attachHUDListeners() {
@@ -151,6 +202,12 @@
     const btnExport = document.getElementById('mapsleads-btn-export');
     const btnMinimize = document.getElementById('mapsleads-btn-minimize');
     const triggerExpand = document.getElementById('mapsleads-trigger-expand');
+    const planBadge = document.getElementById('mapsleads-plan-badge');
+    const modalClose = document.getElementById('mapsleads-upgrade-close');
+    const modalCheckout = document.getElementById('mapsleads-modal-checkout');
+    const modalKeyInput = document.getElementById('mapsleads-modal-key-input');
+    const modalBtnActivate = document.getElementById('mapsleads-modal-btn-activate');
+    const modalFeedback = document.getElementById('mapsleads-modal-feedback');
 
     btnScroll.addEventListener('click', toggleAutoScroll);
     btnEnrich.addEventListener('click', handleEnrichEmails);
@@ -163,6 +220,88 @@
     triggerExpand.addEventListener('click', () => {
       dock.classList.remove('minimized');
     });
+
+    if (planBadge) {
+      planBadge.addEventListener('click', () => {
+        if (state.userPlan !== 'pro') {
+          showUpgradeModal('Upgrade to MapsLeads Pro');
+        }
+      });
+    }
+
+    if (modalClose) {
+      modalClose.addEventListener('click', hideUpgradeModal);
+    }
+
+    if (modalCheckout) {
+      modalCheckout.addEventListener('click', async () => {
+        const res = await chrome.runtime.sendMessage({ type: 'OPEN_CHECKOUT' });
+        if (res && res.earlyAccessActivated) {
+          state.userPlan = 'pro';
+          updatePlanBadge();
+          hideUpgradeModal();
+          showToast('Early-Access Pro activated! Unlimited extractions unlocked.');
+          setStatus('Pro Unlimited active', 'active');
+        }
+      });
+    }
+
+    async function handleModalKeyActivation() {
+      const rawKey = (modalKeyInput && modalKeyInput.value || '').trim();
+      if (!rawKey) {
+        if (modalFeedback) {
+          modalFeedback.textContent = 'Enter a license key first.';
+          modalFeedback.className = 'mapsleads-modal-feedback error';
+        }
+        return;
+      }
+
+      if (modalBtnActivate) {
+        modalBtnActivate.disabled = true;
+        modalBtnActivate.textContent = '...';
+      }
+
+      try {
+        const res = await chrome.runtime.sendMessage({
+          type: 'ACTIVATE_LICENSE',
+          licenseKey: rawKey
+        });
+
+        if (res && res.success) {
+          state.userPlan = 'pro';
+          updatePlanBadge();
+          if (modalKeyInput) modalKeyInput.value = '';
+          hideUpgradeModal();
+          showToast('Pro license activated! Unlimited extractions unlocked.');
+          setStatus('Pro Unlimited active', 'active');
+        } else if (modalFeedback) {
+          modalFeedback.textContent = (res && res.error) || 'Invalid license key.';
+          modalFeedback.className = 'mapsleads-modal-feedback error';
+        }
+      } catch {
+        if (modalFeedback) {
+          modalFeedback.textContent = 'Verification failed. Try again.';
+          modalFeedback.className = 'mapsleads-modal-feedback error';
+        }
+      } finally {
+        if (modalBtnActivate) {
+          modalBtnActivate.disabled = false;
+          modalBtnActivate.textContent = 'Activate';
+        }
+      }
+    }
+
+    if (modalBtnActivate) {
+      modalBtnActivate.addEventListener('click', handleModalKeyActivation);
+    }
+    if (modalKeyInput) {
+      modalKeyInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleModalKeyActivation();
+        }
+      });
+    }
   }
 
   /**
@@ -222,6 +361,7 @@
       badge.textContent = 'PRO';
       badge.className = 'mapsleads-badge pro';
       quota.textContent = 'Pro: Unlimited';
+      hideUpgradeModal();
     } else {
       badge.textContent = 'FREE';
       badge.className = 'mapsleads-badge';
@@ -548,6 +688,7 @@
     setStatus('Extracting emails from websites...', 'pulsing');
 
     let processed = 0;
+    let hitQuotaLimit = false;
     const total = eligibleLeads.length;
 
     for (const lead of eligibleLeads) {
@@ -558,7 +699,9 @@
         });
 
         if (response && response.limitReached) {
-          showToast(response.message, 5000);
+          hitQuotaLimit = true;
+          showUpgradeModal(`Daily Free Quota Reached (${state.freeLimit}/${state.freeLimit})`);
+          showToast(response.message, 4500);
           setStatus('Daily Free Quota Limit Reached', 'idle');
           break;
         }
@@ -594,8 +737,10 @@
     if (btnEnrich) btnEnrich.disabled = false;
     if (progressWrap) progressWrap.classList.remove('active');
 
-    setStatus(`Enrichment complete (${state.leads.size} leads)`, 'active');
-    showToast(`Enriched ${processed} business websites!`);
+    if (!hitQuotaLimit) {
+      setStatus(`Enrichment complete (${state.leads.size} leads)`, 'active');
+      showToast(`Enriched ${processed} business websites!`);
+    }
   }
 
   /**
@@ -672,11 +817,17 @@
   }
 
   /**
-   * Listen for messages from popup.js
+   * Listen for messages from popup.js and background.js
    */
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === 'POPUP_GET_LEADS_COUNT') {
       sendResponse({ count: state.leads.size });
+    } else if (message.type === 'PLAN_UPDATED') {
+      state.userPlan = message.userPlan || 'free';
+      if (message.dailyUsage) state.dailyUsage = message.dailyUsage;
+      if (message.freeLimit) state.freeLimit = message.freeLimit;
+      updatePlanBadge();
+      sendResponse({ updated: true });
     } else if (message.type === 'TRIGGER_AUTO_SCROLL') {
       toggleAutoScroll();
       sendResponse({ isAutoScrolling: state.isAutoScrolling });

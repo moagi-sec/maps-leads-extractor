@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — MapsLeads: Local Business & Email Extractor
 
-> Last Updated: 2026-10-08
+> Last Updated: 2026-11-03
 
 ## Store Listing
 
@@ -23,6 +23,10 @@ KEY FEATURES
 - Smart Filtering: Ignore listings without websites or filter by rating to focus exclusively on high-value targets.
 - Local & Private: Runs entirely on your browser. No third-party data tracking, no external scrapers, and no selling of your prospecting data.
 
+PLANS & QUOTAS
+- Free Tier: 25 enriched website email extractions per day + unlimited Google Maps business card scraping & CSV exports.
+- Pro Tier ($19/mo): Activate a Pro license key for unlimited daily website email & social profile extractions.
+
 HOW TO USE
 1. Open Google Maps (maps.google.com) and search for any category and city.
 2. Use the floating MapsLeads dock to click "Auto-Scroll & Collect".
@@ -30,9 +34,9 @@ HOW TO USE
 4. Click "Export CSV" to download your spreadsheet.
 
 PERMISSIONS & PRIVACY
-- Storage: Stores local extraction counts and your user preferences.
+- Storage: Stores local extraction counts, your user preferences, and optional Pro license status.
 - Maps Host Permissions: Scrapes business cards directly from the Google Maps page DOM.
-- Web Access: Fetches public business websites to extract contact emails and social media links.
+- Web Access: Fetches public business websites to extract contact emails and social media links, and verifies optional Pro license keys.
 - No personal data or user browsing history is ever transmitted off your device.
 
 SUPPORT & INQUIRIES
@@ -67,9 +71,9 @@ English
 
 | Permission | Type | Justification |
 |---|---|---|
-| `storage` | permissions | Saves user preferences (social link toggles, website filters) and tracks daily lead extraction quota. |
+| `storage` | permissions | Saves user preferences (social link toggles, website filters), tracks daily lead extraction quota, and stores optional Pro license activation state. |
 | `*://*.google.com/maps/*` | host_permissions | Injects content script and extracts business card details from Google Maps search feeds. |
-| `<all_urls>` | host_permissions | Allows background service worker to fetch public business websites discovered on Maps to parse contact emails and social media profiles. |
+| `<all_urls>` | host_permissions | Allows background service worker to fetch public business websites discovered on Maps to parse contact emails and social media profiles, and to verify optional Pro license keys. |
 
 ## Privacy & Data Use
 
@@ -82,7 +86,7 @@ English
 | Personally identifiable info | No | No | N/A | No |
 | Health info | No | No | N/A | No |
 | Financial info | No | No | N/A | No |
-| Authentication info | No | No | N/A | No |
+| Authentication info | No | Only optional Pro license key during activation | Validates Pro subscription status with Lemon Squeezy / Gumroad licensing API | No |
 | Personal communications | No | No | N/A | No |
 | Location | No | No | N/A | No |
 | Web history | No | No | N/A | No |
@@ -99,13 +103,20 @@ English
 **Privacy Policy URL**
 `https://mapsleads.app/privacy`
 
-Summary: MapsLeads processes all business extraction, web crawling, and CSV exports locally inside the user's browser. No scraped contact information or user credentials are transmitted to external servers.
+Summary: MapsLeads processes all business extraction, web crawling, and CSV exports locally inside the user's browser. No scraped contact information or user browsing history is transmitted to external servers. If a user chooses to activate a Pro license key, only the license key and a random anonymous installation ID are sent to the licensing API (Lemon Squeezy) for verification.
 
 ## Distribution
 
 **Visibility**: Public
 **Regions**: All regions
-**Pricing**: Free
+**Pricing**: Freemium (Free 25 enrichments/day; Pro license key unlocks unlimited)
+
+## Developer / Reviewer Test Credentials
+
+For Chrome Web Store Reviewers or local testing, enter any of the following test license keys in the extension popup or floating dock to unlock **Pro Unlimited** mode:
+- `PRO-TEST-DEV`
+- `PRO-EARLY-ACCESS`
+- `MAPSLEADS-PRO-2026`
 
 ## Developer Info
 
@@ -118,4 +129,4 @@ Summary: MapsLeads processes all business extraction, web crawling, and CSV expo
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 1.0.0 | 2026-10-08 | Initial production release: auto-scrolling, email discovery, and CSV export. | Draft |
+| 1.0.0 | 2026-11-03 | Initial production release: auto-scrolling, email discovery, CSV export, and Pro license key verification (Lemon Squeezy / Gumroad / reviewer test keys). | Ready for Upload |
