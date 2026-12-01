@@ -45,13 +45,16 @@ const DEFAULT_SETTINGS = {
 
 /**
  * Monetization & Licensing Configuration
- * Supports 'lemonsqueezy', 'gumroad', or 'custom' verification endpoints,
- * plus local developer/reviewer test keys for pre-launch and store review testing.
+ * Currently configured for an automatic 30-Day Free Pro Trial for all users
+ * (no checkout provider required yet). Set checkoutEnabled: true and configure
+ * provider/checkoutUrl once a billing provider (e.g. Lemon Squeezy, Gumroad, Paddle) is live.
  */
 const MONETIZATION_CONFIG = {
-  earlyAccessMode: true, // Set to false once your Lemon Squeezy / Gumroad checkout URL is live
+  trialMode: true,
+  trialDurationDays: 30,
+  checkoutEnabled: false, // Set to true once your live checkout URL is active
   provider: 'lemonsqueezy', // 'lemonsqueezy' | 'gumroad' | 'custom'
-  checkoutUrl: 'https://mapsleads.lemonsqueezy.com/buy/pro-plan',
+  checkoutUrl: '',
   gumroadProductId: 'mapsleads-pro',
   customVerifyUrl: 'https://api.mapsleads.app/v1/licenses/verify',
   recheckIntervalMs: 72 * 60 * 60 * 1000, // Re-verify every 72 hours
@@ -376,7 +379,26 @@ async function deactivateCurrentLicense() {
 }
 
 /**
- * Broadcasts plan, usage, and settings changes to all active Google Maps tabs (all regional domains)
+ * Computes normalized trial status from stored trial timestamps
+ */
+function computeTrialStatus(trialInfo, now = Date.now()) {
+  if (!trialInfo || !trialInfo.startedAt || !trialInfo.expiresAt) {
+    return { active: false, expired: false, daysRemaining: 0, startedAt: null, expiresAt: null };
+  }
+  const msRemaining = trialInfo.expiresAt - now;
+  const active = msRemaining > 0;
+  const daysRemaining = active ? Math.max(1, Math.ceil(msRemaining / (24 * 60 * 60 * 1000))) : 0;
+  return {
+    active,
+    expired: !active,
+    daysRemaining,
+    startedAt: trialInfo.startedAt,
+    expiresAt: trialInfo.expiresAt
+  };
+}
+
+/**
+ * Broadcasts plan, trial, usage, and settings changes to all active Google Maps tabs (all regional domains)
  */
 async function broadcastStateUpdate(providedState = null) {
   try {
@@ -390,10 +412,12 @@ async function broadcastStateUpdate(providedState = null) {
             await chrome.tabs.sendMessage(tab.id, {
               type: 'STATE_UPDATED',
               userPlan: state.userPlan,
+              planSource: state.planSource,
+              trialStatus: state.trialStatus,
+              checkoutEnabled: MONETIZATION_CONFIG.checkoutEnabled,
               dailyUsage: state.dailyUsage,
               freeLimit: FREE_DAILY_LIMIT,
-              settings: state.settings,
-              earlyAccessMode: MONETIZATION_CONFIG.earlyAccessMode
+              settings: state.settings
             });
           } catch {
             // Content script may not be loaded in tab yet
@@ -406,17 +430,47 @@ async function broadcastStateUpdate(providedState = null) {
 }
 
 /**
- * Loads current plan, license metadata, usage counter, and settings from storage.local
+ * Loads current plan, 30-day trial status, license metadata, usage counter, and settings from storage.local
  */
 async function getAppState() {
-  const data = await chrome.storage.local.get(['userPlan', 'licenseInfo', 'dailyUsage', 'settings']);
+  const data = await chrome.storage.local.get(['userPlan', 'licenseInfo', 'trialInfo', 'dailyUsage', 'settings']);
   const today = getTodayString();
-  let userPlan = data.userPlan || 'free'; // 'free' | 'pro'
-  let licenseInfo = data.licenseInfo || null;
+  const now = Date.now();
 
-  if (userPlan === 'pro' && licenseInfo) {
-    userPlan = await recheckLicenseIfNeeded(licenseInfo);
-    if (userPlan === 'free') licenseInfo = null;
+  // Initialize automatic 30-day free Pro trial once per installation
+  let trialInfo = data.trialInfo || null;
+  if (MONETIZATION_CONFIG.trialMode && !trialInfo) {
+    const durationMs = MONETIZATION_CONFIG.trialDurationDays * 24 * 60 * 60 * 1000;
+    trialInfo = {
+      startedAt: now,
+      expiresAt: now + durationMs,
+      durationDays: MONETIZATION_CONFIG.trialDurationDays
+    };
+    await chrome.storage.local.set({ trialInfo });
+  }
+
+  const trialStatus = computeTrialStatus(trialInfo, now);
+
+  let licenseInfo = data.licenseInfo || null;
+  let hasValidLicense = false;
+  if (data.userPlan === 'pro' && licenseInfo) {
+    const verifiedPlan = await recheckLicenseIfNeeded(licenseInfo);
+    if (verifiedPlan === 'pro') {
+      hasValidLicense = true;
+    } else {
+      licenseInfo = null;
+    }
+  }
+
+  // Resolve effective plan: verified license > active 30-day trial > free tier (25/day)
+  let userPlan = 'free';
+  let planSource = 'free'; // 'license' | 'trial' | 'free'
+  if (hasValidLicense) {
+    userPlan = 'pro';
+    planSource = 'license';
+  } else if (MONETIZATION_CONFIG.trialMode && trialStatus.active) {
+    userPlan = 'pro';
+    planSource = 'trial';
   }
 
   let dailyUsage = data.dailyUsage || { date: today, count: 0 };
@@ -430,19 +484,19 @@ async function getAppState() {
     ...(data.settings || {})
   };
 
-  return { userPlan, licenseInfo, dailyUsage, settings, today };
+  return { userPlan, planSource, trialStatus, licenseInfo, dailyUsage, settings, today };
 }
 
 /**
  * Increments daily usage counter in storage (serialized to prevent lost updates under concurrency)
  */
-function incrementUsage(userPlanOverride = null) {
+function incrementUsage() {
   const run = async () => {
     const state = await getAppState();
     const newCount = (state.dailyUsage.date === state.today ? state.dailyUsage.count : 0) + 1;
     const updatedUsage = { date: state.today, count: newCount };
     await chrome.storage.local.set({ dailyUsage: updatedUsage });
-    await updateExtensionBadge(newCount, userPlanOverride || state.userPlan);
+    await updateExtensionBadge(newCount, state);
     return newCount;
   };
   const next = usageUpdateQueue.then(run, run);
@@ -453,11 +507,15 @@ function incrementUsage(userPlanOverride = null) {
 /**
  * Updates extension action badge text
  */
-async function updateExtensionBadge(count, userPlanOverride = null) {
+async function updateExtensionBadge(count, stateOverride = null) {
   try {
-    const userPlan = userPlanOverride || (await getAppState()).userPlan;
-    if (userPlan === 'pro') {
+    const state = stateOverride || await getAppState();
+    if (state.planSource === 'license') {
       await chrome.action.setBadgeText({ text: 'PRO' });
+      await chrome.action.setBadgeBackgroundColor({ color: '#10B981' });
+    } else if (state.planSource === 'trial') {
+      const days = state.trialStatus?.daysRemaining || 1;
+      await chrome.action.setBadgeText({ text: `${days}d` });
       await chrome.action.setBadgeBackgroundColor({ color: '#10B981' });
     } else {
       const text = count > 0 ? String(count) : '';
@@ -985,28 +1043,30 @@ async function scrapeBusinessWebsite(rawUrl, options = { deepSearch: true, inclu
 
 if (typeof chrome !== 'undefined' && chrome.runtime) {
   chrome.runtime.onInstalled.addListener(async () => {
-    const { userPlan, dailyUsage } = await getAppState();
-    await updateExtensionBadge(dailyUsage.count, userPlan);
+    const state = await getAppState();
+    await updateExtensionBadge(state.dailyUsage.count, state);
     console.log('[MapsLeads] Extension installed and initialized successfully.');
   });
 
   chrome.runtime.onStartup.addListener(async () => {
-    const { userPlan, dailyUsage } = await getAppState();
-    await updateExtensionBadge(dailyUsage.count, userPlan);
+    const state = await getAppState();
+    await updateExtensionBadge(state.dailyUsage.count, state);
   });
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     (async () => {
       try {
         const state = await getAppState();
-        const { userPlan, licenseInfo, dailyUsage, settings, today } = state;
+        const { userPlan, planSource, trialStatus, licenseInfo, dailyUsage, settings, today } = state;
 
         switch (message.type) {
           case 'GET_STATUS': {
             sendResponse({
               success: true,
               userPlan,
-              earlyAccessMode: MONETIZATION_CONFIG.earlyAccessMode,
+              planSource,
+              trialStatus,
+              checkoutEnabled: MONETIZATION_CONFIG.checkoutEnabled,
               licenseInfo: licenseInfo ? {
                 maskedKey: licenseInfo.maskedKey,
                 provider: licenseInfo.provider,
@@ -1024,11 +1084,14 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
           case 'ACTIVATE_LICENSE': {
             const result = await activateLicenseKey(message.licenseKey);
             if (result.valid) {
-              await updateExtensionBadge(dailyUsage.count, 'pro');
-              await broadcastStateUpdate();
+              const updatedState = await getAppState();
+              await updateExtensionBadge(updatedState.dailyUsage.count, updatedState);
+              await broadcastStateUpdate(updatedState);
               sendResponse({
                 success: true,
-                userPlan: 'pro',
+                userPlan: updatedState.userPlan,
+                planSource: updatedState.planSource,
+                trialStatus: updatedState.trialStatus,
                 licenseInfo: {
                   maskedKey: result.licenseInfo.maskedKey,
                   provider: result.licenseInfo.provider,
@@ -1047,35 +1110,29 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
 
           case 'DEACTIVATE_LICENSE': {
             await deactivateCurrentLicense();
-            await updateExtensionBadge(dailyUsage.count, 'free');
-            await broadcastStateUpdate();
+            const updatedState = await getAppState();
+            await updateExtensionBadge(updatedState.dailyUsage.count, updatedState);
+            await broadcastStateUpdate(updatedState);
             sendResponse({
               success: true,
-              userPlan: 'free',
+              userPlan: updatedState.userPlan,
+              planSource: updatedState.planSource,
+              trialStatus: updatedState.trialStatus,
               licenseInfo: null
             });
             break;
           }
 
           case 'OPEN_CHECKOUT': {
-            if (MONETIZATION_CONFIG.earlyAccessMode) {
-              const result = await activateLicenseKey('PRO-EARLY-ACCESS');
-              await updateExtensionBadge(dailyUsage.count, 'pro');
-              await broadcastStateUpdate();
-              sendResponse({
-                success: true,
-                earlyAccessActivated: true,
-                userPlan: 'pro',
-                licenseInfo: result.licenseInfo ? {
-                  maskedKey: result.licenseInfo.maskedKey,
-                  provider: result.licenseInfo.provider,
-                  activatedAt: result.licenseInfo.activatedAt,
-                  status: result.licenseInfo.status
-                } : null
-              });
-            } else {
+            if (MONETIZATION_CONFIG.checkoutEnabled && MONETIZATION_CONFIG.checkoutUrl) {
               await chrome.tabs.create({ url: MONETIZATION_CONFIG.checkoutUrl });
-              sendResponse({ success: true, earlyAccessActivated: false });
+              sendResponse({ success: true, checkoutOpened: true });
+            } else {
+              sendResponse({
+                success: false,
+                checkoutOpened: false,
+                message: 'Self-serve checkout is coming soon. Enjoy the 30-day Pro trial or activate a license key.'
+              });
             }
             break;
           }
@@ -1097,7 +1154,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
               sendResponse({
                 success: false,
                 limitReached: true,
-                message: `Free daily limit (${FREE_DAILY_LIMIT} leads) reached. Upgrade to Pro for unlimited leads.`
+                message: `Free daily limit (${FREE_DAILY_LIMIT} leads) reached. Resets at midnight.`
               });
               break;
             }
@@ -1111,14 +1168,15 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
             // Only charge quota when the website was actually reachable
             let count = dailyUsage.count;
             if (scrapeResult.reachable) {
-              count = await incrementUsage(userPlan);
+              count = await incrementUsage();
             }
 
             sendResponse({
               success: true,
               data: scrapeResult,
               dailyUsage: { date: today, count },
-              userPlan
+              userPlan,
+              planSource
             });
             break;
           }
@@ -1141,7 +1199,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
                   includeSocial: settings.includeSocial
                 });
                 if (scrapeResult.reachable) {
-                  currentCount = await incrementUsage(userPlan);
+                  currentCount = await incrementUsage();
                 }
                 results.push({
                   ...lead,
@@ -1194,6 +1252,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
 // CommonJS export hook for local unit testing (ignored in browser service worker)
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    computeTrialStatus,
     isPrivateOrLocalHost,
     normalizeUrl,
     getRootDomain,

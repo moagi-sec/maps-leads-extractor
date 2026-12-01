@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MapsLeads: Local Business & Email Extractor",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Extract verified business leads, phones, websites, emails, and social profiles directly from Google Maps into CSV.",
   "permissions": [
     "storage"

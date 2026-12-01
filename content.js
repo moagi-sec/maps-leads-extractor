@@ -36,7 +36,9 @@
     noProgressCount: 0,
     lastScrollHeight: 0,
     userPlan: 'free',
-    earlyAccessMode: true,
+    planSource: 'trial',
+    trialStatus: { active: false, expired: false, daysRemaining: 0 },
+    checkoutEnabled: false,
     dailyUsage: { date: '', count: 0 },
     freeLimit: 25,
     settings: {
@@ -485,18 +487,18 @@
               <button class="mapsleads-upgrade-close" id="mapsleads-upgrade-close" type="button" title="Close">&times;</button>
             </div>
             <p class="mapsleads-upgrade-desc" id="mapsleads-upgrade-desc">
-              Unlock unlimited daily email &amp; social extractions with MapsLeads Pro.
+              Daily quota resets at midnight, or enter a Pro license key below for unlimited extractions.
             </p>
             <div class="mapsleads-upgrade-actions">
-              <button class="mapsleads-btn mapsleads-btn-primary" id="mapsleads-modal-checkout" type="button">
-                Activate Free Early-Access Pro
+              <button class="mapsleads-btn mapsleads-btn-primary" id="mapsleads-modal-checkout" type="button" style="display: none;">
+                Get Pro License — $19/mo
               </button>
               <div class="mapsleads-modal-key-row">
                 <input
                   type="text"
                   id="mapsleads-modal-key-input"
                   class="mapsleads-modal-input"
-                  placeholder="Or paste license key (e.g. PRO-...)"
+                  placeholder="Paste license key (e.g. PRO-...)"
                   autocomplete="off"
                   spellcheck="false"
                 >
@@ -557,19 +559,24 @@
   }
 
   /**
-   * Shows or hides the inline Pro Upgrade modal inside the floating dock
+   * Shows or hides the inline Pro Upgrade / License modal inside the floating dock
    */
   function showUpgradeModal(titleText = `Daily Free Quota Reached (${state.freeLimit}/${state.freeLimit})`) {
     const modal = document.getElementById('mapsleads-upgrade-modal');
     const title = document.getElementById('mapsleads-upgrade-title');
+    const desc = document.getElementById('mapsleads-upgrade-desc');
     const feedback = document.getElementById('mapsleads-modal-feedback');
     const checkoutBtn = document.getElementById('mapsleads-modal-checkout');
     if (!modal) return;
     if (title) title.textContent = titleText;
     if (checkoutBtn) {
-      checkoutBtn.textContent = state.earlyAccessMode
-        ? 'Activate Free Early-Access Pro'
-        : 'Get Pro License — $19/mo';
+      checkoutBtn.style.display = state.checkoutEnabled ? 'inline-flex' : 'none';
+      checkoutBtn.textContent = 'Get Pro License — $19/mo';
+    }
+    if (desc) {
+      desc.textContent = state.checkoutEnabled
+        ? 'Unlock unlimited daily email & social extractions with MapsLeads Pro.'
+        : 'Daily free quota resets at midnight, or paste a Pro license key below for unlimited extractions.';
     }
     if (feedback) {
       feedback.textContent = '';
@@ -788,12 +795,8 @@
       modalCheckout.addEventListener('click', async () => {
         try {
           const res = await chrome.runtime.sendMessage({ type: 'OPEN_CHECKOUT' });
-          if (res && res.earlyAccessActivated) {
-            state.userPlan = 'pro';
-            updatePlanBadge();
-            hideUpgradeModal();
-            showToast('Early-Access Pro activated! Unlimited extractions unlocked.');
-            setStatus('Pro Unlimited active', 'active');
+          if (res && !res.success && res.message) {
+            showToast(res.message);
           }
         } catch {
           showToast('Could not open checkout. Please reload Google Maps.');
@@ -824,6 +827,7 @@
 
         if (res && res.success) {
           state.userPlan = 'pro';
+          state.planSource = res.planSource || 'license';
           updatePlanBadge();
           if (modalKeyInput) modalKeyInput.value = '';
           hideUpgradeModal();
@@ -889,7 +893,7 @@
   }
 
   /**
-   * Syncs rating select dropdown with state.settings.minRating
+   * Syncs rating select dropdown and checkout visibility with current settings
    */
   function syncFilterControlsFromSettings() {
     const filterRating = document.getElementById('mapsleads-filter-rating');
@@ -898,21 +902,22 @@
     }
     const checkoutBtn = document.getElementById('mapsleads-modal-checkout');
     if (checkoutBtn) {
-      checkoutBtn.textContent = state.earlyAccessMode
-        ? 'Activate Free Early-Access Pro'
-        : 'Get Pro License — $19/mo';
+      checkoutBtn.style.display = state.checkoutEnabled ? 'inline-flex' : 'none';
+      checkoutBtn.textContent = 'Get Pro License — $19/mo';
     }
   }
 
   /**
-   * Fetches initial settings, quota, and plan from background
+   * Fetches initial settings, trial status, quota, and plan from background
    */
   async function fetchInitialStatus() {
     try {
       const response = await chrome.runtime.sendMessage({ type: 'GET_STATUS' });
       if (response && response.success) {
         state.userPlan = response.userPlan;
-        state.earlyAccessMode = !!response.earlyAccessMode;
+        state.planSource = response.planSource || (response.userPlan === 'pro' ? 'license' : 'free');
+        state.trialStatus = response.trialStatus || state.trialStatus;
+        state.checkoutEnabled = !!response.checkoutEnabled;
         state.dailyUsage = response.dailyUsage;
         state.freeLimit = response.freeLimit;
         state.settings = { ...state.settings, ...(response.settings || {}) };
@@ -933,14 +938,23 @@
     const quota = document.getElementById('mapsleads-quota-text');
     if (!badge || !quota) return;
 
-    if (state.userPlan === 'pro') {
+    if (state.planSource === 'license') {
       badge.textContent = 'PRO';
       badge.className = 'mapsleads-badge pro';
+      badge.title = 'MapsLeads Pro Unlimited active';
       quota.textContent = 'Pro: Unlimited';
+      hideUpgradeModal();
+    } else if (state.planSource === 'trial' && state.userPlan === 'pro') {
+      const days = (state.trialStatus && state.trialStatus.daysRemaining) || 1;
+      badge.textContent = 'TRIAL';
+      badge.className = 'mapsleads-badge pro';
+      badge.title = `30-day free Pro trial (${days}d remaining)`;
+      quota.textContent = `Trial: ${days}d left`;
       hideUpgradeModal();
     } else {
       badge.textContent = 'FREE';
       badge.className = 'mapsleads-badge';
+      badge.title = 'Click to enter a Pro license key';
       const used = (state.dailyUsage && state.dailyUsage.count) || 0;
       quota.textContent = `Daily: ${used}/${state.freeLimit}`;
     }
@@ -1528,9 +1542,9 @@
     let planChanged = false;
     let filtersChanged = false;
 
-    if (changes.userPlan) {
-      state.userPlan = changes.userPlan.newValue || 'free';
-      planChanged = true;
+    if (changes.userPlan || changes.licenseInfo || changes.trialInfo) {
+      fetchInitialStatus();
+      return;
     }
     if (changes.dailyUsage && changes.dailyUsage.newValue) {
       state.dailyUsage = changes.dailyUsage.newValue;
@@ -1567,7 +1581,9 @@
       });
     } else if (message.type === 'STATE_UPDATED' || message.type === 'PLAN_UPDATED') {
       if (message.userPlan) state.userPlan = message.userPlan;
-      if (typeof message.earlyAccessMode === 'boolean') state.earlyAccessMode = message.earlyAccessMode;
+      if (message.planSource) state.planSource = message.planSource;
+      if (message.trialStatus) state.trialStatus = message.trialStatus;
+      if (typeof message.checkoutEnabled === 'boolean') state.checkoutEnabled = message.checkoutEnabled;
       if (message.dailyUsage) state.dailyUsage = message.dailyUsage;
       if (message.freeLimit) state.freeLimit = message.freeLimit;
       if (message.settings) state.settings = { ...state.settings, ...message.settings };

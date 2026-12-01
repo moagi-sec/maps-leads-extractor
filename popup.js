@@ -104,18 +104,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!res || !res.success) return;
 
       currentPlan = res.userPlan || 'free';
-      const earlyAccess = !!res.earlyAccessMode;
+      const planSource = res.planSource || (currentPlan === 'pro' ? 'license' : 'free');
+      const trialStatus = res.trialStatus || { active: false, expired: false, daysRemaining: 0 };
+      const checkoutEnabled = !!res.checkoutEnabled;
       const count = (res.dailyUsage && res.dailyUsage.count) || 0;
       const limit = res.freeLimit || 25;
       const settings = res.settings || {};
       const licenseInfo = res.licenseInfo || null;
+      const quotaResetText = document.getElementById('quota-reset-text');
 
-      if (currentPlan === 'pro') {
+      if (planSource === 'license') {
         planBadge.textContent = 'PRO';
         planBadge.className = 'badge pro';
         usageVal.textContent = count;
         limitVal.textContent = '∞';
         usageBar.style.width = '100%';
+        if (quotaResetText) quotaResetText.textContent = 'Unlimited daily extractions';
         planNameText.textContent = 'Pro Unlimited';
 
         proBox.classList.add('active-pro');
@@ -125,6 +129,25 @@ document.addEventListener('DOMContentLoaded', async () => {
         freeUpgradeActions.style.display = 'none';
         proActiveMeta.classList.add('visible');
         proKeyMasked.textContent = (licenseInfo && licenseInfo.maskedKey) ? licenseInfo.maskedKey : 'PRO-ACTIVE';
+      } else if (planSource === 'trial') {
+        const days = trialStatus.daysRemaining || 1;
+        const dayWord = days === 1 ? 'day' : 'days';
+        planBadge.textContent = 'TRIAL';
+        planBadge.className = 'badge pro';
+        usageVal.textContent = count;
+        limitVal.textContent = '∞';
+        usageBar.style.width = '100%';
+        if (quotaResetText) quotaResetText.textContent = `${days} ${dayWord} left in free Pro trial`;
+        planNameText.textContent = '30-Day Pro Trial';
+
+        proBox.classList.add('active-pro');
+        proTitle.textContent = '30-Day Free Pro Trial';
+        proPrice.textContent = `${days}d left`;
+        proDesc.textContent = 'Unlimited email discovery, deep subpage search, and full CSV/JSON exports — no card required.';
+        btnCheckout.style.display = checkoutEnabled ? 'flex' : 'none';
+        if (btnProText) btnProText.textContent = 'Get Pro License — $19/mo';
+        freeUpgradeActions.style.display = 'flex';
+        proActiveMeta.classList.remove('visible');
       } else {
         planBadge.textContent = 'FREE';
         planBadge.className = 'badge';
@@ -132,15 +155,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         limitVal.textContent = limit;
         const pct = Math.min(100, Math.round((count / limit) * 100));
         usageBar.style.width = `${pct}%`;
-        planNameText.textContent = 'Free Basic Tier';
+        if (quotaResetText) quotaResetText.textContent = 'Daily quota resets at midnight';
+        planNameText.textContent = trialStatus.expired ? 'Free Tier (Trial Ended)' : 'Free Basic Tier';
 
         proBox.classList.remove('active-pro');
-        proTitle.textContent = 'Early Adopter Pro Plan';
-        proPrice.textContent = earlyAccess ? 'Free in Early Access' : '$19 / month';
-        proDesc.textContent = 'Unlock unlimited daily extractions, deep email finding across subpages, and fast social profiles.';
-        if (btnProText) {
-          btnProText.textContent = earlyAccess ? 'Activate Free Early-Access Pro' : 'Get Pro License — $19/mo';
-        }
+        proTitle.textContent = trialStatus.expired ? '30-Day Pro Trial Ended' : 'MapsLeads Pro Plan';
+        proPrice.textContent = checkoutEnabled ? '$19 / month' : 'Free (25/day)';
+        proDesc.textContent = checkoutEnabled
+          ? 'Unlock unlimited daily extractions, deep email finding across subpages, and fast social profiles.'
+          : 'You can keep using 25 free email enrichments per day + unlimited Maps exports, or activate a Pro license key below.';
+        btnCheckout.style.display = checkoutEnabled ? 'flex' : 'none';
+        if (btnProText) btnProText.textContent = 'Get Pro License — $19/mo';
         freeUpgradeActions.style.display = 'flex';
         proActiveMeta.classList.remove('visible');
       }
@@ -232,13 +257,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Open Checkout page or activate Early-Access Pro
+  // Open Checkout page (when billing provider is enabled)
   btnCheckout.addEventListener('click', async () => {
     try {
       const res = await chrome.runtime.sendMessage({ type: 'OPEN_CHECKOUT' });
-      if (res && res.earlyAccessActivated) {
-        showToast('Early-Access Pro activated!');
-        await refreshState();
+      if (res && !res.success && res.message) {
+        showToast(res.message);
       }
     } catch (err) {
       console.error('[MapsLeads Popup] Checkout error:', err);

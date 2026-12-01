@@ -25,8 +25,9 @@ KEY FEATURES
 - Local & Private: Runs entirely in your browser with local session persistence across reloads. No third-party data tracking, no external scrapers, and no selling of your prospecting data.
 
 PLANS & QUOTAS
-- Free Tier: 25 enriched website email extractions per day + unlimited Google Maps business card scraping & CSV exports.
-- Pro Tier ($19/mo): Activate a Pro license key for unlimited daily website email & social profile extractions.
+- 30-Day Free Pro Trial: Every new installation automatically includes 30 days of unlimited daily website email & social profile extractions — no account or credit card required.
+- Free Tier (After Trial): 25 enriched website email extractions per day + unlimited Google Maps business card scraping & CSV/JSON exports.
+- Pro License Key (Optional): Enter a Pro license key anytime to keep unlimited daily extractions.
 
 HOW TO USE
 1. Open Google Maps (maps.google.com) and search for any category and city.
@@ -109,7 +110,7 @@ Summary: MapsLeads processes all business extraction, web crawling, and CSV expo
 
 **Visibility**: Public
 **Regions**: All regions
-**Pricing**: Freemium (Free 25 enrichments/day; Pro license key unlocks unlimited)
+**Pricing**: Free with 30-day Pro trial (unlimited email extractions for 30 days on install; 25/day Free tier afterward, or optional Pro license key)
 
 ## Developer / Reviewer Test Credentials
 
@@ -129,5 +130,6 @@ For Chrome Web Store Reviewers or local testing, enter any of the following test
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 1.1.0 | 2026-12-01 | Bug fixes (toast clipping, cross-tab sync across all 13 regional Maps domains, leaf-row card parsing, Twitter deep-search merge, unreachable-site quota guard, CSV formula injection protection, modal Early-Access label) + concurrent email crawler with Cancel, Cloudflare email decoding, homepage contact-link discovery, in-HUD lead preview & rating/email filters, JSON export, Copy Emails, session persistence, and live popup tab controls. | Ready for Upload |
+| 1.1.1 | 2026-12-01 | Enabled automatic 30-day free Pro trial for all installations (no credit card or external checkout required), live trial countdown badges in toolbar/popup/HUD, graceful transition to 25/day Free tier after trial, and security/concurrency hardening. | Ready for Upload |
+| 1.1.0 | 2026-12-01 | Bug fixes (toast clipping, cross-tab sync across all 13 regional Maps domains, leaf-row card parsing, Twitter deep-search merge, unreachable-site quota guard, CSV formula injection protection, modal Early-Access label) + concurrent email crawler with Cancel, Cloudflare email decoding, homepage contact-link discovery, in-HUD lead preview & rating/email filters, JSON export, Copy Emails, session persistence, and live popup tab controls. | Superseded |
 | 1.0.0 | 2026-11-03 | Initial production release: auto-scrolling, email discovery, CSV export, and Pro license key verification (Lemon Squeezy / Gumroad / reviewer test keys). | Superseded |
