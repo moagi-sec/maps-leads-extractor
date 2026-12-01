@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — MapsLeads: Local Business & Email Extractor
 
-> Last Updated: 2026-11-03
+> Last Updated: 2026-12-01
 
 ## Store Listing
 
@@ -19,9 +19,10 @@ KEY FEATURES
 - Automated Results Collection: Automatically scrolls through Google Maps search results to gather business cards.
 - Complete Contact Details: Captures business name, category, phone number, star rating, review count, address, and website URL.
 - Deep Email & Social Profile Discovery: Visits discovered websites in the background to extract public business emails, LinkedIn company links, Instagram profiles, Facebook pages, and Twitter/X handles.
-- One-Click Clean CSV Export: Exports properly escaped UTF-8 CSV files formatted for Google Sheets, Microsoft Excel, HubSpot, and Salesforce.
-- Smart Filtering: Ignore listings without websites or filter by rating to focus exclusively on high-value targets.
-- Local & Private: Runs entirely on your browser. No third-party data tracking, no external scrapers, and no selling of your prospecting data.
+- One-Click Clean Export: Exports formula-safe RFC 4180 UTF-8 CSV and JSON files (named after your Maps search query) formatted for Google Sheets, Microsoft Excel, HubSpot, and Salesforce, plus one-click Copy Emails to clipboard.
+- Smart Filtering & Lead Preview: Preview collected leads right inside the floating dock, search/remove individual leads, ignore listings without websites, or filter by minimum star rating and email availability.
+- Faster, Smarter Email Crawler: Runs concurrent website enrichment with a Stop/Cancel control, discovers homepage contact/about links in multiple languages, decodes Cloudflare-obfuscated emails, and ranks primary business emails automatically.
+- Local & Private: Runs entirely in your browser with local session persistence across reloads. No third-party data tracking, no external scrapers, and no selling of your prospecting data.
 
 PLANS & QUOTAS
 - Free Tier: 25 enriched website email extractions per day + unlimited Google Maps business card scraping & CSV exports.
@@ -71,9 +72,8 @@ English
 
 | Permission | Type | Justification |
 |---|---|---|
-| `storage` | permissions | Saves user preferences (social link toggles, website filters), tracks daily lead extraction quota, and stores optional Pro license activation state. |
-| `*://*.google.com/maps/*` | host_permissions | Injects content script and extracts business card details from Google Maps search feeds. |
-| `<all_urls>` | host_permissions | Allows background service worker to fetch public business websites discovered on Maps to parse contact emails and social media profiles, and to verify optional Pro license keys. |
+| `storage` | permissions | Saves user preferences (social link toggles, website and minimum star rating filters), preserves the current local session lead list across page reloads until cleared, tracks daily lead extraction quota, and stores optional Pro license activation state. |
+| `https://*/*` & `http://*/*` | host_permissions | Allows the background service worker to fetch public business websites discovered on Google Maps to parse public contact emails and social media profiles, synchronizes extension state across all 13 supported regional Google Maps domains, and verifies optional Pro license keys (strictly HTTP/HTTPS — no `file://` or local network access). |
 
 ## Privacy & Data Use
 
@@ -129,4 +129,5 @@ For Chrome Web Store Reviewers or local testing, enter any of the following test
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 1.0.0 | 2026-11-03 | Initial production release: auto-scrolling, email discovery, CSV export, and Pro license key verification (Lemon Squeezy / Gumroad / reviewer test keys). | Ready for Upload |
+| 1.1.0 | 2026-12-01 | Bug fixes (toast clipping, cross-tab sync across all 13 regional Maps domains, leaf-row card parsing, Twitter deep-search merge, unreachable-site quota guard, CSV formula injection protection, modal Early-Access label) + concurrent email crawler with Cancel, Cloudflare email decoding, homepage contact-link discovery, in-HUD lead preview & rating/email filters, JSON export, Copy Emails, session persistence, and live popup tab controls. | Ready for Upload |
+| 1.0.0 | 2026-11-03 | Initial production release: auto-scrolling, email discovery, CSV export, and Pro license key verification (Lemon Squeezy / Gumroad / reviewer test keys). | Superseded |

@@ -426,6 +426,101 @@
       transform: translateX(18px);
     }
 
+    /* Select dropdown in settings */
+    .setting-select {
+      height: 26px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0 8px;
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .setting-select:focus {
+      border-color: var(--emerald);
+    }
+
+    /* Active Maps Tab Quick Controls */
+    .active-tab-card {
+      display: none;
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .active-tab-card.visible {
+      display: flex;
+    }
+
+    .active-tab-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+    }
+
+    .active-tab-label {
+      color: var(--emerald-light);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .active-tab-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 6px var(--emerald);
+    }
+
+    .active-tab-stats {
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .active-tab-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-mini {
+      flex: 1;
+      height: 28px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.85);
+      color: var(--text);
+      transition: all 0.15s ease;
+    }
+
+    .btn-mini:hover {
+      border-color: var(--emerald);
+      color: var(--emerald-light);
+    }
+
+    .btn-mini.primary {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: var(--emerald-light);
+    }
+
+    .btn-mini.primary:hover {
+      background: rgba(16, 185, 129, 0.28);
+    }
+
     /* Footer Buttons */
     .footer-actions {
       display: flex;
@@ -486,6 +581,19 @@
       </div>
     </div>
     <span class="badge" id="plan-badge">FREE</span>
+  </div>
+
+  <!-- Active Google Maps Tab Live Controls -->
+  <div class="active-tab-card" id="active-tab-card">
+    <div class="active-tab-header">
+      <span class="active-tab-label"><span class="active-tab-dot"></span>Google Maps Active</span>
+      <span class="active-tab-stats" id="active-tab-stats">0 leads · 0 emails</span>
+    </div>
+    <div class="active-tab-actions">
+      <button class="btn-mini primary" id="btn-tab-scroll" type="button">Auto-Scroll</button>
+      <button class="btn-mini" id="btn-tab-enrich" type="button">Enrich</button>
+      <button class="btn-mini" id="btn-tab-export" type="button">Export CSV</button>
+    </div>
   </div>
 
   <!-- Usage & Quota Card -->
@@ -571,22 +679,32 @@
     <div class="setting-item">
       <div class="setting-info">
         <div class="setting-name">Deep Subpage Search</div>
-        <div class="setting-desc">Scan /contact and /about subpages</div>
+        <div class="setting-desc">Scan discovered contact &amp; about pages</div>
       </div>
       <label class="switch">
         <input type="checkbox" id="toggle-deep-search" checked>
         <span class="slider"></span>
       </label>
     </div>
+
+    <div class="setting-item">
+      <div class="setting-info">
+        <div class="setting-name">Minimum Star Rating</div>
+        <div class="setting-desc">Filter out lower-rated listings</div>
+      </div>
+      <select id="select-min-rating" class="setting-select">
+        <option value="0">Any ★</option>
+        <option value="3.5">3.5+ ★</option>
+        <option value="4">4.0+ ★</option>
+        <option value="4.5">4.5+ ★</option>
+      </select>
+    </div>
   </div>
 
   <!-- Footer Quick Actions -->
   <div class="footer-actions">
-    <button class="btn-secondary" id="btn-open-maps">
+    <button class="btn-secondary" id="btn-open-maps" type="button">
       Open Google Maps
-    </button>
-    <button class="btn-secondary" id="btn-reset-usage">
-      Reset Today
     </button>
   </div>
 

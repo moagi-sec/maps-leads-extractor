@@ -1,8 +1,8 @@
 /**
  * popup.js - MapsLeads Extension Popup Controller
- * 
+ *
  * Manages user settings, Pro license key activation/deactivation,
- * daily usage displays, and quick launch triggers.
+ * daily usage displays, and live active Google Maps tab controls.
  */
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -17,6 +17,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   const proPrice = document.getElementById('pro-price');
   const proDesc = document.getElementById('pro-desc');
 
+  const activeTabCard = document.getElementById('active-tab-card');
+  const activeTabStats = document.getElementById('active-tab-stats');
+  const btnTabScroll = document.getElementById('btn-tab-scroll');
+  const btnTabEnrich = document.getElementById('btn-tab-enrich');
+  const btnTabExport = document.getElementById('btn-tab-export');
+
   const freeUpgradeActions = document.getElementById('free-upgrade-actions');
   const btnCheckout = document.getElementById('btn-checkout');
   const btnProText = document.getElementById('btn-pro-text');
@@ -29,23 +35,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   const proActiveMeta = document.getElementById('pro-active-meta');
   const proKeyMasked = document.getElementById('pro-key-masked');
   const btnDeactivateKey = document.getElementById('btn-deactivate-key');
-  
+
   const toggleSocial = document.getElementById('toggle-social');
   const toggleFilterWebsite = document.getElementById('toggle-filter-website');
   const toggleDeepSearch = document.getElementById('toggle-deep-search');
+  const selectMinRating = document.getElementById('select-min-rating');
 
   const btnOpenMaps = document.getElementById('btn-open-maps');
-  const btnResetUsage = document.getElementById('btn-reset-usage');
   const toast = document.getElementById('popup-toast');
 
   let currentPlan = 'free';
+  let activeMapsTabId = null;
+  let toastTimer = null;
 
   function showToast(msg) {
     if (!toast) return;
+    if (toastTimer) clearTimeout(toastTimer);
     toast.textContent = msg;
     toast.style.display = 'block';
-    setTimeout(() => {
+    toastTimer = setTimeout(() => {
       toast.style.display = 'none';
+      toastTimer = null;
     }, 2400);
   }
 
@@ -54,6 +64,35 @@ document.addEventListener('DOMContentLoaded', async () => {
     licenseFeedback.textContent = msg;
     licenseFeedback.className = 'license-feedback';
     if (type) licenseFeedback.classList.add(type);
+  }
+
+  /**
+   * Probes the currently active tab to check if MapsLeads content script is running
+   */
+  async function refreshActiveMapsTab() {
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!tab || !tab.id) {
+        activeMapsTabId = null;
+        activeTabCard.classList.remove('visible');
+        return;
+      }
+
+      const info = await chrome.tabs.sendMessage(tab.id, { type: 'POPUP_GET_LEADS_COUNT' });
+      if (info && typeof info.count === 'number') {
+        activeMapsTabId = tab.id;
+        activeTabCard.classList.add('visible');
+        activeTabStats.textContent = `${info.count} leads · ${info.emails || 0} emails`;
+        btnTabScroll.textContent = info.isAutoScrolling ? 'Stop Scroll' : 'Auto-Scroll';
+        btnTabEnrich.textContent = info.isEnriching ? 'Stop Enrich' : 'Enrich';
+      } else {
+        activeMapsTabId = null;
+        activeTabCard.classList.remove('visible');
+      }
+    } catch {
+      activeMapsTabId = null;
+      activeTabCard.classList.remove('visible');
+    }
   }
 
   /**
@@ -71,7 +110,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       const settings = res.settings || {};
       const licenseInfo = res.licenseInfo || null;
 
-      // Badges & Quota
       if (currentPlan === 'pro') {
         planBadge.textContent = 'PRO';
         planBadge.className = 'badge pro';
@@ -80,7 +118,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         usageBar.style.width = '100%';
         planNameText.textContent = 'Pro Unlimited';
 
-        // Pro box state
         proBox.classList.add('active-pro');
         proTitle.textContent = 'Pro Unlimited Active';
         proPrice.textContent = 'Verified';
@@ -97,7 +134,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         usageBar.style.width = `${pct}%`;
         planNameText.textContent = 'Free Basic Tier';
 
-        // Pro box state
         proBox.classList.remove('active-pro');
         proTitle.textContent = 'Early Adopter Pro Plan';
         proPrice.textContent = earlyAccess ? 'Free in Early Access' : '$19 / month';
@@ -113,20 +149,23 @@ document.addEventListener('DOMContentLoaded', async () => {
       toggleSocial.checked = settings.includeSocial !== false;
       toggleFilterWebsite.checked = !!settings.filterNoWebsite;
       toggleDeepSearch.checked = settings.deepSearch !== false;
-
+      if (selectMinRating) {
+        selectMinRating.value = String(settings.minRating || 0);
+      }
     } catch (err) {
       console.warn('[MapsLeads Popup] Failed to get state:', err);
     }
   }
 
   /**
-   * Saves settings whenever a switch is toggled
+   * Saves settings whenever a switch or dropdown changes
    */
   async function saveSettings() {
     const settings = {
       includeSocial: toggleSocial.checked,
       filterNoWebsite: toggleFilterWebsite.checked,
-      deepSearch: toggleDeepSearch.checked
+      deepSearch: toggleDeepSearch.checked,
+      minRating: selectMinRating ? (parseFloat(selectMinRating.value) || 0) : 0
     };
 
     try {
@@ -135,15 +174,63 @@ document.addEventListener('DOMContentLoaded', async () => {
         settings
       });
       showToast('Settings saved');
+      await refreshActiveMapsTab();
     } catch (err) {
       console.error('[MapsLeads Popup] Failed to save settings:', err);
     }
   }
 
-  // Toggle listeners
+  // Settings listeners
   toggleSocial.addEventListener('change', saveSettings);
   toggleFilterWebsite.addEventListener('change', saveSettings);
   toggleDeepSearch.addEventListener('change', saveSettings);
+  if (selectMinRating) {
+    selectMinRating.addEventListener('change', saveSettings);
+  }
+
+  // Live Active Maps Tab actions
+  btnTabScroll.addEventListener('click', async () => {
+    if (!activeMapsTabId) return;
+    try {
+      const res = await chrome.tabs.sendMessage(activeMapsTabId, { type: 'TRIGGER_AUTO_SCROLL' });
+      await refreshActiveMapsTab();
+      if (res && res.isAutoScrolling) {
+        showToast('Auto-scroll started');
+      } else {
+        showToast('Auto-scroll stopped');
+      }
+    } catch {
+      showToast('Could not reach Maps tab');
+    }
+  });
+
+  btnTabEnrich.addEventListener('click', async () => {
+    if (!activeMapsTabId) return;
+    try {
+      const wasEnriching = btnTabEnrich.textContent === 'Stop Enrich';
+      const res = await chrome.tabs.sendMessage(activeMapsTabId, { type: 'TRIGGER_ENRICH' });
+      await refreshActiveMapsTab();
+      if (wasEnriching) {
+        showToast('Stopping enrichment...');
+      } else if (res && res.isEnriching) {
+        showToast('Email enrichment started');
+      } else {
+        showToast('No unenriched websites found');
+      }
+    } catch {
+      showToast('Could not reach Maps tab');
+    }
+  });
+
+  btnTabExport.addEventListener('click', async () => {
+    if (!activeMapsTabId) return;
+    try {
+      await chrome.tabs.sendMessage(activeMapsTabId, { type: 'TRIGGER_EXPORT' });
+      showToast('Triggered CSV export');
+    } catch {
+      showToast('Could not reach Maps tab');
+    }
+  });
 
   // Open Checkout page or activate Early-Access Pro
   btnCheckout.addEventListener('click', async () => {
@@ -193,7 +280,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       } else {
         setLicenseFeedback((res && res.error) || 'Invalid license key.', 'error');
       }
-    } catch (err) {
+    } catch {
       setLicenseFeedback('Failed to verify license key.', 'error');
     } finally {
       btnActivateKey.disabled = false;
@@ -226,21 +313,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   // Open Google Maps button
-  btnOpenMaps.addEventListener('click', () => {
-    chrome.tabs.create({ url: 'https://www.google.com/maps' });
-  });
-
-  // Reset usage for testing
-  btnResetUsage.addEventListener('click', async () => {
-    const d = new Date();
-    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    await chrome.storage.local.set({
-      dailyUsage: { date: today, count: 0 }
-    });
-    showToast('Daily counter reset to 0');
-    await refreshState();
+  btnOpenMaps.addEventListener('click', async () => {
+    await chrome.tabs.create({ url: 'https://www.google.com/maps' });
   });
 
   // Initial load
-  await refreshState();
+  await Promise.all([refreshState(), refreshActiveMapsTab()]);
 });
