@@ -61,8 +61,8 @@ English
 | Screenshot 1 [REQUIRED] | 1280×800 | ✅ Ready | `screenshots/screenshot1_extraction.png` |
 | Screenshot 2 [RECOMMENDED] | 1280×800 | ✅ Ready | `screenshots/screenshot2_email_finder.png` |
 | Screenshot 3 [RECOMMENDED] | 1280×800 | ✅ Ready | `screenshots/screenshot3_export_csv.png` |
-| Small Promo Tile [RECOMMENDED] | 440×280 | ⬜ Not created | |
-| Marquee Promo Tile | 1400×560 | ⬜ Not created | |
+| Small Promo Tile [RECOMMENDED] | 440×280 | ✅ Ready | `screenshots/promo_small_440x280.png` |
+| Marquee Promo Tile | 1400×560 | ✅ Ready | `screenshots/promo_marquee_1400x560.png` |
 
 ### Screenshot Notes
 - Screenshot 1: Shows Google Maps search interface with the MapsLeads floating control dock actively collecting leads with live counters.
@@ -102,7 +102,7 @@ English
 ## Privacy Policy
 
 **Privacy Policy URL**
-`https://mapsleads.app/privacy`
+`https://herejust4now.github.io/maps-leads-extractor/privacy.html`
 
 Summary: MapsLeads processes all business extraction, web crawling, and CSV exports locally inside the user's browser. No scraped contact information or user browsing history is transmitted to external servers. If a user chooses to activate a Pro license key, only the license key and a random anonymous installation ID are sent to the licensing API (Lemon Squeezy) for verification.
 
@@ -123,8 +123,8 @@ For Chrome Web Store Reviewers or local testing, enter any of the following test
 
 **Publisher Name**: MapsLeads
 **Contact Email**: support@mapsleads.app
-**Support URL**: https://github.com/mapsleads/support
-**Homepage URL**: https://mapsleads.app
+**Support URL**: https://github.com/herejust4now/maps-leads-extractor/issues
+**Homepage URL**: https://github.com/herejust4now/maps-leads-extractor
 
 ## Version History
 
