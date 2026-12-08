@@ -102,7 +102,7 @@ English
 ## Privacy Policy
 
 **Privacy Policy URL**
-`https://herejust4now.github.io/maps-leads-extractor/privacy.html`
+`https://moagi-sec.github.io/maps-leads-extractor/privacy.html`
 
 Summary: MapsLeads processes all business extraction, web crawling, and CSV exports locally inside the user's browser. No scraped contact information or user browsing history is transmitted to external servers. If a user chooses to activate a Pro license key, only the license key and a random anonymous installation ID are sent to the licensing API (Lemon Squeezy) for verification.
 
@@ -123,8 +123,8 @@ For Chrome Web Store Reviewers or local testing, enter any of the following test
 
 **Publisher Name**: MapsLeads
 **Contact Email**: support@mapsleads.app
-**Support URL**: https://github.com/herejust4now/maps-leads-extractor/issues
-**Homepage URL**: https://github.com/herejust4now/maps-leads-extractor
+**Support URL**: https://github.com/moagi-sec/maps-leads-extractor/issues
+**Homepage URL**: https://github.com/moagi-sec/maps-leads-extractor
 
 ## Version History
 
